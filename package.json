@@ -2,6 +2,9 @@
   "name": "mathoo",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "kompres": "node kompres.js"
+  },
   "engines": { "node": ">=18" }
 }
