@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="description" content="Mathoo, game petualangan matematika untuk kelas III sampai VI SD.">
 		<title>Mathoo</title>
 		<style>
 html, body, #canvas {
@@ -66,7 +67,7 @@ body {
 	image-rendering: pixelated;
 }
 
-#status-progress, #status-notice {
+#status-progress, #status-notice, #status-teks {
 	display: none;
 }
 
@@ -76,18 +77,63 @@ body {
 	margin: 0 auto;
 }
 
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
+#status-teks, #putar-hp {
+	position: absolute;
+	left: 0;
+	right: 0;
+	margin: 0;
+	color: #18233f;
+	font: 700 1.25rem/1.4 system-ui, sans-serif;
+	padding: 0 1rem;
 	text-align: center;
+	text-wrap: balance;
+}
+
+#status-teks {
+	bottom: calc(10% + 2rem);
+}
+
+/* Di HP tegak, gambar game hanya mengisi bagian tengah. Ajakan ini menempati ruang kosong di atasnya. */
+#putar-hp {
+	display: none;
+	top: 12%;
+	color: #fff;
+	pointer-events: none;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+	#canvas ~ #putar-hp {
+		display: block;
+	}
+
+	#status + #putar-hp {
+		display: none;
+	}
+}
+
+#status-notice {
+	background-color: #fff8e6;
+	border-radius: 1rem;
+	border: 4px solid #9c5e2a;
+	color: #18233f;
+	font: 700 1.1rem/1.4 system-ui, sans-serif;
+	margin: 0 2rem;
+	max-width: 28rem;
+	padding: 1.25rem;
+	text-align: center;
+	text-wrap: balance;
 	z-index: 1;
+}
+
+#status-notice button {
+	margin-top: 1rem;
+	padding: 0.75rem 1.5rem;
+	border: 3px solid #b56a05;
+	border-radius: 1rem;
+	background-color: #ffc22e;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -107,123 +153,65 @@ body {
 	</head>
 	<body>
 		<canvas id="canvas">
-			Your browser does not support the canvas tag.
+			Browser ini belum bisa menjalankan Mathoo. Coba Chrome atau Edge versi terbaru.
 		</canvas>
 
 		<noscript>
-			Your browser does not support JavaScript.
+			Mathoo memerlukan JavaScript. Aktifkan JavaScript di browser, lalu muat ulang halaman.
 		</noscript>
 
 		<div id="status">
 			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
+			<p id="status-teks">Menyiapkan game…</p>
+			<progress id="status-progress" aria-label="Memuat game"></progress>
+			<div id="status-notice" role="alert"></div>
 		</div>
+		<p id="putar-hp">Putar HP-mu ke samping, supaya gambar dan tombolnya besar.</p>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7662196,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7667188,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
+	const layar = document.getElementById('status');
+	const batang = document.getElementById('status-progress');
+	const teks = document.getElementById('status-teks');
+	const kotak = document.getElementById('status-notice');
 
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
+	function gagal(pesan, bisaDiulang) {
+		batang.style.display = teks.style.display = 'none';
+		kotak.textContent = pesan;
+		if (bisaDiulang) {
+			const tombol = document.createElement('button');
+			tombol.textContent = 'Coba lagi';
+			tombol.onclick = () => location.reload();
+			kotak.append(document.createElement('br'), tombol);
 		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
+		kotak.style.display = 'block';
 	}
 
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
+	layar.style.visibility = 'visible';
+	if (Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED }).length) {
+		gagal('Browser ini belum bisa menjalankan Mathoo. Coba Chrome atau Edge versi terbaru.', false);
+		return;
 	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+	batang.style.display = teks.style.display = 'block';
+	engine.startGame({
+		onProgress(sudah, total) {
+			if (sudah > 0 && total > 0) {
+				batang.max = total;
+				batang.value = sudah;
 			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
+		},
+	}).then(() => {
+		// Gambar pertama bisa butuh beberapa detik, jadi tulisan dihapus setelah gambar itu tampil.
+		requestAnimationFrame(() => requestAnimationFrame(() => layar.remove()));
+	}, (err) => {
+		console.error(err);
+		gagal('Mathoo gagal dimuat. Periksa internetmu, lalu coba lagi.', true);
+	});
 }());
 		</script>
 	</body>
